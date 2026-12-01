@@ -12,21 +12,7 @@
             <div class="card-subtitle"></div>
         </div>
 
-        <!-- Søg / vis mine vagter -->
-        <div class="card" style="margin-top: 10px;">
-            <h2 style="margin: 0 0 8px 0;">Find dine vagter</h2>
-            <p style="margin: 0 0 10px 0;">
-                Indtast telefonnummer for at hente vagter tilknyttet nummeret.
-            </p>
-
-            <form method="post" style="display:flex; gap:10px; align-items:flex-end; flex-wrap:wrap;">
-                <div style="flex: 1; min-width: 220px;">
-                    <label for="phone">Telefonnummer</label>
-                    <input type="text" id="phone" name="phone" value="{{ phone }}" required />
-                </div>
-                <button type="submit" class="btn btn-primary">Vis mine vagter</button>
-            </form>
-        </div>
+        <p class="helper-text">{{ g.freelancer.name }} · {{ g.freelancer.phone }}</p>
 
         <!-- Påmindelse -->
         {% if unlogged_signups %}

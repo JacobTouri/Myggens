@@ -1,4 +1,6 @@
 import os
+import re
+import unicodedata
 import sqlite3
 from datetime import date
 
@@ -368,46 +370,78 @@ def get_historic_shifts():
 
 
 
-def get_or_create_person(name: str, phone: str) -> int:
-    """Find person via telefon, eller opret ny."""
-    phone_clean = phone.replace(" ", "")
+def normalize_phone(phone: str) -> str:
+    phone = re.sub(r"[\s().-]", "", unicodedata.normalize("NFKC", phone))
+    if re.fullmatch(r"(?:\+45|0045)[0-9]{8}", phone):
+        phone = phone[-8:]
+    return phone
+
+
+def normalize_person_name(name: str) -> str:
+    return " ".join(unicodedata.normalize("NFKC", name).casefold().split())
+
+
+def find_person_for_login(phone: str):
+    entered = phone.strip().replace(" ", "")
+    normalized = normalize_phone(phone)
+    if not entered or not normalized:
+        return None
+
+    persons = get_all_persons()
+    for person in persons:
+        if person["phone"] == entered:
+            return person
+
+    matches = [person for person in persons if normalize_phone(person["phone"]) == normalized]
+    return matches[0] if len(matches) == 1 else None
+
+
+def register_person(name: str, phone: str):
+    """Opret kun en ny profil med et ledigt, gyldigt dansk nummer."""
+    phone = normalize_phone(phone)
+    name = " ".join(name.split())
+    if not name or not re.fullmatch(r"[0-9]{8}", phone):
+        return None
+
+    normalized_name = normalize_person_name(name)
     conn = get_connection()
-    cur = conn.cursor()
+    try:
+        with conn:
+            conn.execute("BEGIN IMMEDIATE")
+            for row in conn.execute("SELECT name, phone FROM persons"):
+                existing_phone = normalize_phone(row["phone"])
+                if existing_phone == phone:
+                    return None
+                if normalize_person_name(row["name"]) != normalized_name:
+                    continue
+                if len(existing_phone) == 7 and any(
+                    phone[:i] + phone[i + 1:] == existing_phone for i in range(len(phone))
+                ):
+                    return None
+                if len(existing_phone) == len(phone):
+                    changes = [i for i, (a, b) in enumerate(zip(phone, existing_phone)) if a != b]
+                    if len(changes) == 1:
+                        return None
+                    if len(changes) == 2:
+                        first, second = changes
+                        if second == first + 1 and phone[first] == existing_phone[second] and phone[second] == existing_phone[first]:
+                            return None
 
-    cur.execute("SELECT * FROM persons WHERE phone = ?", (phone_clean,))
-    row = cur.fetchone()
-    if row:
-        # Hvis navnet er ændret, opdater det
-        if name and row["name"] != name:
-            cur.execute(
-                "UPDATE persons SET name = ? WHERE id = ?",
-                (name, row["id"]),
-            )
-            conn.commit()
-        person_id = row["id"]
-    else:
-        cur.execute(
-            "INSERT INTO persons (name, phone) VALUES (?, ?)",
-            (name, phone_clean),
-        )
-        conn.commit()
-        person_id = cur.lastrowid
-
-    conn.close()
-    return person_id
+            cursor = conn.execute("INSERT INTO persons (name, phone) VALUES (?, ?)", (name, phone))
+            return {"id": cursor.lastrowid, "name": name, "phone": phone}
+    finally:
+        conn.close()
 
 
 def create_signup(
     shift_id: int,
-    name: str,
-    phone: str,
+    person_id: int,
     initial_status: str = STATUS_REQUESTED,
     available_from: str | None = None,
     available_until: str | None = None,
     freelancer_note: str | None = None,
 ):
     """Opret en tilmelding. Returnerer signup_id eller None hvis den allerede findes."""
-    person_id = get_or_create_person(name, phone)
     conn = get_connection()
     cur = conn.cursor()
 
@@ -1174,15 +1208,13 @@ def delete_person(person_id: int):
     conn.close()
 
 def create_extra_shift(
-    name: str,
-    phone: str,
+    person_id: int,
     date_str: str,        # 'YYYY-MM-DD'
     work_start: str,      # 'HH:MM'
     work_end: str,        # 'HH:MM'
     work_hours: float,
     note: str | None = None,
 ) -> int:
-    person_id = get_or_create_person(name, phone)
 
     conn = get_connection()
     cur = conn.cursor()

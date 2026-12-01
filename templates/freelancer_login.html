@@ -9,9 +9,11 @@
     <!-- Formular-side -->
     <div class="card">
         <div class="card-header">
-            <h1>Freelancer login</h1>
+            <h1>{{ "Opret freelancerprofil" if registering else "Freelancerlogin" }}</h1>
         </div>
-        <p>Log ind én gang, og så kan du melde dig på vagter, se dine tider og ønske fri direkte fra mobilen.</p>
+        {% if registering %}
+            <p>Brug dit eget danske telefonnummer. Har du allerede en profil, så brug login.</p>
+        {% endif %}
 
         {% if error %}
             <div class="flash flash-error" style="margin-bottom: 10px;">
@@ -20,21 +22,30 @@
         {% endif %}
 
         <form method="post" style="margin-top: 10px;">
-            <div style="margin-bottom: 10px;">
-                <label for="name">Navn</label><br>
-                <input type="text" name="name" id="name" required placeholder="Dit navn">
-            </div>
+            {% if registering %}
+                <div style="margin-bottom: 10px;">
+                    <label for="name">Fulde navn</label><br>
+                    <input type="text" name="name" id="name" autocomplete="name" value="{{ name }}" required>
+                </div>
+            {% endif %}
 
             <div style="margin-bottom: 12px;">
                 <label for="phone">Telefonnummer</label><br>
-                <input type="text" name="phone" id="phone" required placeholder="fx 20 12 34 56">
+                <input type="tel" name="phone" id="phone" inputmode="tel" autocomplete="tel" value="{{ phone }}" required placeholder="fx 20 12 34 56">
                 <div class="helper-text">Vi bruger dit nummer til at finde dine vagter.</div>
             </div>
 
             <button type="submit" class="btn btn-primary">
-                Log ind
+                {{ "Opret profil" if registering else "Log ind" }}
             </button>
         </form>
+        <p>
+            {% if registering %}
+                <a href="{{ url_for('freelancer_login') }}">Tilbage til login</a>
+            {% else %}
+                <a href="{{ url_for('freelancer_login', opret=1) }}">Ny freelancer? Opret profil</a>
+            {% endif %}
+        </p>
     </div>
 
     <!-- Hero / billed-side -->

@@ -33,15 +33,7 @@
 
       <form method="post" id="extra-form" style="margin-top: 10px;">
 
-        <div style="margin-bottom: 8px;">
-          <label for="name">Navn</label><br />
-          <input type="text" id="name" name="name" required />
-        </div>
-
-        <div style="margin-bottom: 8px;">
-          <label for="phone">Telefonnummer</label><br />
-          <input type="text" id="phone" name="phone" required />
-        </div>
+        <p class="helper-text">Registreres på {{ g.freelancer.name }} · {{ g.freelancer.phone }}</p>
 
         <div style="margin-bottom: 8px;">
           <label for="date">Dato</label><br />
@@ -84,7 +76,7 @@
       <div>
         <div class="hero-heading">Tip</div>
         <p class="hero-text">
-          Brug samme telefonnummer hver gang, så timer automatisk samles på samme profil.
+          Dine ekstravagter vises under Mine vagter og i dit timeoverblik.
         </p>
       </div>
       <div class="hero-badge-row">
@@ -95,17 +87,4 @@
   </aside>
 </div>
 
-<script>
-document.addEventListener("DOMContentLoaded", function () {
-  const nameInput = document.getElementById("name");
-  const phoneInput = document.getElementById("phone");
-
-  try {
-    const savedName = localStorage.getItem("myggen_name");
-    const savedPhone = localStorage.getItem("myggen_phone");
-    if (savedName) nameInput.value = savedName;
-    if (savedPhone) phoneInput.value = savedPhone;
-  } catch (e) {}
-});
-</script>
 {% endblock %}

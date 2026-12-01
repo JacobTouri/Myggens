@@ -43,18 +43,8 @@
                 <a href="{{ url_for('mine_vagter') }}" class="btn btn-primary" style="margin-left: 6px;">Gå til mine vagter</a>
             </p>
         {% else %}
-            <p>Udfyld dit navn og telefonnummer for at melde dig til denne vagt.</p>
-
             <form method="post" id="signup-form" style="margin-top: 10px;">
-                <div style="margin-bottom: 8px;">
-                    <label for="name">Navn</label><br />
-                    <input type="text" id="name" name="name" required />
-                </div>
-
-                <div style="margin-bottom: 8px;">
-                    <label for="phone">Telefonnummer</label><br />
-                    <input type="text" id="phone" name="phone" required />
-                </div>
+                <p class="helper-text">Registreres på {{ g.freelancer.name }} · {{ g.freelancer.phone }}</p>
 
                 <div style="margin-bottom: 12px;">
                     <p style="margin-bottom: 6px;">Hvornår kan du arbejde denne dag?</p>
@@ -119,13 +109,6 @@
                     </div>
                 </div>
 
-                <div style="margin-bottom: 10px;">
-                    <label>
-                        <input type="checkbox" id="remember" checked />
-                        Husk mig på denne enhed
-                    </label>
-                </div>
-
                 <button type="submit" class="btn btn-primary">Bekræft tilmelding</button>
 
                 <a href="{{ url_for('vagtoversigt') }}" class="btn btn-ghost" style="margin-left: 6px;">
@@ -154,9 +137,6 @@
 
 <script>
 document.addEventListener("DOMContentLoaded", function () {
-    const nameInput = document.getElementById("name");
-    const phoneInput = document.getElementById("phone");
-    const rememberCheckbox = document.getElementById("remember");
     const form = document.getElementById("signup-form");
 
     const radios = document.querySelectorAll("input[name='availability_type']");
@@ -169,14 +149,6 @@ document.addEventListener("DOMContentLoaded", function () {
 
     const fromHidden = document.getElementById("available_from_hidden");
     const untilHidden = document.getElementById("available_until_hidden");
-
-    // Husk mig
-    try {
-        const savedName = localStorage.getItem("myggen_name");
-        const savedPhone = localStorage.getItem("myggen_phone");
-        if (savedName && nameInput) nameInput.value = savedName;
-        if (savedPhone && phoneInput) phoneInput.value = savedPhone;
-    } catch (e) {}
 
     if (form) {
         form.addEventListener("submit", function () {
@@ -199,13 +171,6 @@ document.addEventListener("DOMContentLoaded", function () {
             fromHidden.value = fromVal;
             untilHidden.value = untilVal;
 
-            // Husk mig (navn + telefon)
-            if (rememberCheckbox && rememberCheckbox.checked) {
-                try {
-                    localStorage.setItem("myggen_name", nameInput ? nameInput.value : "");
-                    localStorage.setItem("myggen_phone", phoneInput ? phoneInput.value : "");
-                } catch (e) {}
-            }
         });
     }
 

@@ -1,5 +1,6 @@
 import os
 import secrets
+from collections import Counter
 from functools import wraps
 from datetime import date, datetime, timedelta
 
@@ -13,6 +14,7 @@ from flask import (
     jsonify,
     session,
     flash,
+    g,
 )
 
 import database
@@ -147,7 +149,9 @@ def admin_required(f):
 def freelancer_required(f):
     @wraps(f)
     def wrapper(*args, **kwargs):
-        if not session.get("freelancer_person_id"):
+        person_id = session.get("freelancer_person_id")
+        g.freelancer = database.get_person(person_id) if person_id else None
+        if g.freelancer is None:
             return redirect(url_for("freelancer_login"))
         return f(*args, **kwargs)
     return wrapper
@@ -196,9 +200,6 @@ def tilmeld(shift_id):
     error = None
 
     if request.method == "POST":
-        name = request.form.get("name", "").strip()
-        phone_raw = request.form.get("phone", "").strip()
-
         # Note til admin (valgfri)
         freelancer_note = request.form.get("freelancer_note", "").strip()
         freelancer_note_value = freelancer_note if freelancer_note else None
@@ -207,73 +208,61 @@ def tilmeld(shift_id):
         available_from = request.form.get("available_from", "").strip()    # 'HH:MM' eller ""
         available_until = request.form.get("available_until", "").strip()  # 'HH:MM' eller ""
 
-        # Normalisér telefon (fjern mellemrum)
-        phone = phone_raw.replace(" ", "")
+        # Normalisér til None hvis tom
+        available_from_value = available_from if available_from else None
+        available_until_value = available_until if available_until else None
 
-        # Basic validering
-        if not name or not phone:
-            error = "Udfyld både navn og telefon."
-        elif not phone.isdigit() or len(phone) < 6:
-            error = "Tjek dit telefonnummer – det ser forkert ud."
-        else:
-            # Normalisér til None hvis tom
-            available_from_value = available_from if available_from else None
-            available_until_value = available_until if available_until else None
+        # Availability-validering
+        if availability_type == "any":
+            available_from_value = None
+            available_until_value = None
 
-            # Availability-validering
-            if availability_type == "any":
-                available_from_value = None
-                available_until_value = None
+        elif availability_type == "from":
+            available_until_value = None
+            if not available_from_value:
+                error = "Vælg et tidspunkt, hvis du ikke kan hele dagen."
 
-            elif availability_type == "from":
-                available_until_value = None
-                if not available_from_value:
-                    error = "Vælg et tidspunkt, hvis du ikke kan hele dagen."
+        elif availability_type == "until":
+            available_from_value = None
+            if not available_until_value:
+                error = "Vælg et tidspunkt, hvis du kun kan til et bestemt tidspunkt."
 
-            elif availability_type == "until":
-                available_from_value = None
-                if not available_until_value:
-                    error = "Vælg et tidspunkt, hvis du kun kan til et bestemt tidspunkt."
-
-            elif availability_type == "range":
-                if not available_from_value or not available_until_value:
-                    error = "Vælg både start og slut, hvis du vælger et tidsrum."
-                else:
-                    # 'HH:MM' kan sammenlignes som strings
-                    if available_from_value >= available_until_value:
-                        error = "Sluttid skal være efter starttid."
-
+        elif availability_type == "range":
+            if not available_from_value or not available_until_value:
+                error = "Vælg både start og slut, hvis du vælger et tidsrum."
             else:
-                # Ukendt type → fallback
-                available_from_value = None
-                available_until_value = None
+                # 'HH:MM' kan sammenlignes som strings
+                if available_from_value >= available_until_value:
+                    error = "Sluttid skal være efter starttid."
 
-            if not error:
-                signup_id = database.create_signup(
-                    shift_id=shift_id,
-                    name=name,
-                    phone=phone,
-                    initial_status=STATUS_REQUESTED,
-                    available_from=available_from_value,
-                    available_until=available_until_value,
-                    freelancer_note=freelancer_note_value,
+        else:
+            # Ukendt type → fallback
+            available_from_value = None
+            available_until_value = None
+
+        if not error:
+            signup_id = database.create_signup(
+                shift_id=shift_id,
+                person_id=g.freelancer["id"],
+                initial_status=STATUS_REQUESTED,
+                available_from=available_from_value,
+                available_until=available_until_value,
+                freelancer_note=freelancer_note_value,
+            )
+
+            if signup_id is None:
+                error = "Du er allerede tilmeldt denne vagt."
+            else:
+                print(
+                    "NY TILMELDING:",
+                    signup_id,
+                    shift_id,
+                    availability_type,
+                    available_from_value,
+                    available_until_value,
+                    freelancer_note_value,
                 )
-
-                if signup_id is None:
-                    error = "Du er allerede tilmeldt denne vagt."
-                else:
-                    print(
-                        "NY TILMELDING:",
-                        signup_id,
-                        shift_id,
-                        name,
-                        phone,
-                        availability_type,
-                        available_from_value,
-                        available_until_value,
-                        freelancer_note_value,
-                    )
-                    message = "Din tilmelding er modtaget!"
+                message = "Din tilmelding er modtaget!"
 
     return render_template("tilmeld.html", shift=shift, message=message, error=error)
 
@@ -303,28 +292,33 @@ def freelancer_frameld(signup_id: int):
 @app.route("/freelancer/login", methods=["GET", "POST"])
 def freelancer_login():
     error = None
+    registering = request.args.get("opret") == "1"
+    name = ""
+    phone = ""
 
     if request.method == "POST":
-        name = request.form.get("name", "").strip()
         phone = request.form.get("phone", "").strip()
-
-        if not name or not phone:
-            error = "Udfyld både navn og telefonnummer."
-        elif not phone.replace(" ", "").isdigit():
-            error = "Telefonnummer skal være tal."
+        if registering:
+            name = request.form.get("name", "").strip()
+            person = database.register_person(name, phone)
+            if person is None:
+                error = "Profilen kunne ikke oprettes. Tjek navn og telefonnummer, eller kontakt admin for hjælp."
         else:
-            # Opret eller find personen i databasen
-            person_id = database.get_or_create_person(name, phone)
+            person = database.find_person_for_login(phone)
+            if person is None:
+                error = "Kunne ikke finde en profil. Tjek nummeret, eller kontakt admin, hvis du har skiftet nummer."
 
-            # Læg det i session
-            session["freelancer_person_id"] = person_id
-            session["freelancer_name"] = name
-            session["freelancer_phone"] = phone.replace(" ", "")
-
+        if person is not None:
+            session["freelancer_person_id"] = person["id"]
+            session["freelancer_name"] = person["name"]
+            session["freelancer_phone"] = person["phone"]
             flash("Du er nu logget ind som freelancer hos Myggens")
             return redirect(url_for("vagtoversigt"))
 
-    return render_template("freelancer_login.html", error=error)
+    return render_template(
+        "freelancer_login.html", error=error, registering=registering, name=name, phone=phone
+    )
+
 
 def _parse_hhmm(value: str) -> int | None:
     """Returnerer minutter siden midnat for 'HH:MM' ellers None."""
@@ -351,25 +345,15 @@ def freelancer_extra_shift():
     error = None
 
     if request.method == "POST":
-        name = (request.form.get("name") or "").strip()
-        phone = (request.form.get("phone") or "").strip()
-
         date_str = (request.form.get("date") or "").strip()          # forvent: YYYY-MM-DD
         work_start = (request.form.get("work_start") or "").strip()  # HH:MM
         work_end = (request.form.get("work_end") or "").strip()      # HH:MM
         note = (request.form.get("note") or "").strip()
 
-        # ---- basic validation ----
-        if not name or not phone:
-            error = "Udfyld navn og telefonnummer."
-        elif not phone.replace(" ", "").isdigit() or len(phone.replace(" ", "")) < 6:
-            error = "Tjek telefonnummer – det ser forkert ud."
-        else:
-            # valider datoformat
-            try:
-                datetime.strptime(date_str, "%Y-%m-%d")
-            except ValueError:
-                error = "Dato skal være i formatet YYYY-MM-DD."
+        try:
+            date_str = datetime.strptime(date_str, "%Y-%m-%d").date().isoformat()
+        except ValueError:
+            error = "Dato skal være i formatet YYYY-MM-DD."
 
         # valider tid + beregn work_hours
         if not error:
@@ -388,8 +372,7 @@ def freelancer_extra_shift():
         if not error:
             # ---- save ----
             database.create_extra_shift(
-                name=name,
-                phone=phone,
+                person_id=g.freelancer["id"],
                 date_str=date_str,
                 work_start=work_start,
                 work_end=work_end,
@@ -414,6 +397,13 @@ def freelancer_logout():
 @admin_required
 def admin_person_list():
     persons = database.get_all_persons()
+    names = Counter(database.normalize_person_name(person["name"]) for person in persons)
+    phones = Counter(database.normalize_phone(person["phone"]) for person in persons)
+    for person in persons:
+        person["possible_duplicate"] = (
+            names[database.normalize_person_name(person["name"])] > 1
+            or phones[database.normalize_phone(person["phone"])] > 1
+        )
     return render_template("admin_person_list.html", persons=persons)
 
 @app.route("/admin/personer/<int:person_id>")
@@ -442,14 +432,7 @@ def admin_person_delete(person_id):
 @app.route("/mine-vagter", methods=["GET", "POST"])
 @freelancer_required
 def mine_vagter():
-    # Default: brug telefonnummeret fra session
-    phone = session.get("freelancer_phone", "")
-
-    # Tillad override via form eller query (samme som før)
-    if request.method == "POST":
-        phone = request.form.get("phone", "").strip() or phone
-    else:
-        phone = request.args.get("phone", "").strip() or phone
+    phone = g.freelancer["phone"]
 
     upcoming_signups = []
     unlogged_signups = []
@@ -510,9 +493,7 @@ def mine_vagter():
 @app.route("/mine-vagter/historik")
 @freelancer_required
 def mine_vagter_historik():
-    phone = session.get("freelancer_phone", "")
-    if not phone:
-        return redirect(url_for("freelancer_login"))
+    phone = g.freelancer["phone"]
 
     all_signups = database.get_signups_by_phone(phone)
     for extra in database.get_extra_shifts_by_phone(phone):
@@ -658,7 +639,7 @@ def freelancer_log_hours(signup_id):
 
     if not work_start or not work_end:
         flash("Udfyld både start- og sluttid.")
-        return redirect(url_for("mine_vagter", phone=session_phone))
+        return redirect(url_for("mine_vagter"))
 
     # Validér HH:MM og beregn timer
     try:
@@ -666,7 +647,7 @@ def freelancer_log_hours(signup_id):
         end_dt = datetime.strptime(work_end, "%H:%M")
     except ValueError:
         flash("Tider skal være i format HH:MM.")
-        return redirect(url_for("mine_vagter", phone=session_phone))
+        return redirect(url_for("mine_vagter"))
 
     delta = end_dt - start_dt
     if delta.total_seconds() < 0:
@@ -677,7 +658,7 @@ def freelancer_log_hours(signup_id):
 
     database.set_signup_worked_hours(signup_id, work_start, work_end, hours)
     flash("Dine timer er gemt.")
-    return redirect(url_for("mine_vagter", phone=session_phone))
+    return redirect(url_for("mine_vagter"))
 
 
 @app.route("/anmod-fri/<int:signup_id>", methods=["POST"])
@@ -687,13 +668,14 @@ def anmod_fri(signup_id):
     if signup is None:
         abort(404)
 
-    phone = signup["phone"]
+    if signup["phone"] != g.freelancer["phone"]:
+        abort(403)
 
     if signup["status"] == STATUS_APPROVED:
         database.set_signup_status(signup_id, STATUS_RELEASE_REQUESTED)
         print("ANMODNING OM FRI:", signup_id)
 
-    return redirect(url_for("mine_vagter", phone=phone))
+    return redirect(url_for("mine_vagter"))
 
 @app.post("/annuller-tilmelding/<int:signup_id>")
 @freelancer_required
@@ -710,11 +692,11 @@ def annuller_tilmelding(signup_id):
     # Kun hvis den stadig afventer
     if signup["status"] != STATUS_REQUESTED:
         flash("Tilmeldingen kan ikke annulleres, fordi den allerede er behandlet.")
-        return redirect(url_for("mine_vagter", phone=session_phone))
+        return redirect(url_for("mine_vagter"))
 
     database.delete_signup(signup_id)
     flash("Tilmeldingen er annulleret.")
-    return redirect(url_for("mine_vagter", phone=session_phone))
+    return redirect(url_for("mine_vagter"))
 
 
 @app.get("/api/signups-for-phone")
@@ -1217,12 +1199,9 @@ def admin_add_signup(shift_id):
         flash("Personen findes ikke længere.")
         return redirect(url_for("admin_shift_detail", shift_id=shift_id))
 
-    # Opret tilmelding – create_signup bruger selv get_or_create_person,
-    # men vi sender name + phone for at ramme den rigtige.
     signup_id = database.create_signup(
         shift_id=shift_id,
-        name=person["name"],
-        phone=person["phone"],
+        person_id=person_id,
         initial_status=STATUS_REQUESTED,
         available_from=None,
     )

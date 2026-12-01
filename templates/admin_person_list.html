@@ -122,7 +122,7 @@
     <div class="card-header">
       <div>
         <h2 style="margin:0;">Ingen personer endnu</h2>
-        <div class="card-subtitle">Personer dukker op, når freelancere logger ind eller tilmelder sig en vagt.</div>
+        <div class="card-subtitle">Personer dukker op, når freelancere opretter en profil.</div>
       </div>
     </div>
   </div>
@@ -150,7 +150,12 @@
         <tbody>
           {% for p in persons %}
             <tr>
-              <td><strong>{{ p.name }}</strong></td>
+              <td>
+                <strong>{{ p.name }}</strong>
+                {% if p.possible_duplicate %}
+                  <span class="pill warn" title="Samme navn eller telefonnummer findes på flere profiler">Mulig dublet</span>
+                {% endif %}
+              </td>
               <td class="nowrap">{{ p.phone }}</td>
               <td class="nowrap">{{ p.created_at }}</td>
               <td class="nowrap">
