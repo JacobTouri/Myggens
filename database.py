@@ -2,7 +2,8 @@ import os
 import re
 import unicodedata
 import sqlite3
-from datetime import date
+from datetime import date, datetime
+from zoneinfo import ZoneInfo
 
 # Status-konstanter
 STATUS_REQUESTED = "REQUESTED"
@@ -308,8 +309,13 @@ def update_shift(
     conn.close()
 
 
+def admin_action_date() -> str:
+    return datetime.now(ZoneInfo("Europe/Copenhagen")).date().isoformat()
+
+
 def get_all_shifts_admin():
     """Hent alle vagter (aktive + arkiverede) med approved- og pending-counts."""
+    today = admin_action_date()
     conn = get_connection()
     cur = conn.cursor()
     cur.execute(
@@ -317,8 +323,8 @@ def get_all_shifts_admin():
         SELECT
             s.*,
             COALESCE(SUM(CASE WHEN sg.status = ? THEN 1 ELSE 0 END), 0) AS approved_count,
-            COALESCE(SUM(CASE WHEN sg.status = ? THEN 1 ELSE 0 END), 0) AS requested_count,
-            COALESCE(SUM(CASE WHEN sg.status = ? THEN 1 ELSE 0 END), 0) AS release_requested_count
+            COALESCE(SUM(CASE WHEN s.date >= ? AND s.is_active IN (0, 1) AND sg.status = ? THEN 1 ELSE 0 END), 0) AS requested_count,
+            COALESCE(SUM(CASE WHEN s.date >= ? AND s.is_active IN (0, 1) AND sg.status = ? THEN 1 ELSE 0 END), 0) AS release_requested_count
         FROM shifts s
         LEFT JOIN signups sg ON sg.shift_id = s.id
         GROUP BY s.id
@@ -326,7 +332,9 @@ def get_all_shifts_admin():
         """,
         (
             STATUS_APPROVED,
+            today,
             STATUS_REQUESTED,
+            today,
             STATUS_RELEASE_REQUESTED,
         ),
     )
@@ -1040,11 +1048,13 @@ def get_pending_admin_actions():
     cur.execute(
         """
         SELECT
-            COALESCE(SUM(CASE WHEN status = ? THEN 1 ELSE 0 END), 0) AS pending_signups,
-            COALESCE(SUM(CASE WHEN status = ? THEN 1 ELSE 0 END), 0) AS pending_releases
-        FROM signups
+            COALESCE(SUM(CASE WHEN sg.status = ? THEN 1 ELSE 0 END), 0) AS pending_signups,
+            COALESCE(SUM(CASE WHEN sg.status = ? THEN 1 ELSE 0 END), 0) AS pending_releases
+        FROM signups sg
+        JOIN shifts s ON s.id = sg.shift_id
+        WHERE s.date >= ? AND s.is_active IN (0, 1)
         """,
-        (STATUS_REQUESTED, STATUS_RELEASE_REQUESTED),
+        (STATUS_REQUESTED, STATUS_RELEASE_REQUESTED, admin_action_date()),
     )
     row = cur.fetchone()
     conn.close()

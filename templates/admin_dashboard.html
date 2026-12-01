@@ -76,6 +76,12 @@
     .pill.bad { border-color: rgba(255,75,75,0.35); background: rgba(255,75,75,0.10); }
 
     .btn-small { padding: 7px 12px; font-size: 13px; }
+    #active-shifts, #archived-shifts { scroll-margin-top: 16px; }
+    .dashboard-search { width: min(100%, 20rem); }
+
+    @media (max-width: 640px){
+        .table-cards .mob-action .btn { min-height: 44px; }
+    }
 
     /* =========================
        MOBIL: undgå sticky header + iOS quirks
@@ -258,15 +264,15 @@
 </div>
 
 <!-- Aktive vagter -->
-<div class="card table-cards">
+<div class="card table-cards" id="active-shifts">
     <div class="card-header">
         <div>
             <h2 style="margin:0;">Aktive vagter</h2>
             <div class="card-subtitle"></div>
         </div>
 
-        <div style="min-width: 260px;">
-            <input id="shiftFilter" type="text" placeholder="Søg i aktive vagter…">
+        <div class="dashboard-search">
+            <input id="shiftFilter" type="search" aria-label="Søg i aktive vagter" placeholder="Søg i aktive vagter…">
         </div>
     </div>
 
@@ -325,7 +331,7 @@
 </div>
 
 <!-- Arkiverede -->
-<div class="card table-cards">
+<div class="card table-cards" id="archived-shifts">
     <div class="card-header">
         <div>
             <h2 style="margin:0;">Arkiverede vagter</h2>

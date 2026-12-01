@@ -803,20 +803,14 @@ def admin_actions():
     # Hent pending counts (samme kilde som din context_processor)
     pending = database.get_pending_admin_actions()
 
-    # Hent shifts på samme måde som dashboard gør
-    all_shifts = database.get_all_shifts_admin()
-    active_shifts = [s for s in all_shifts if s.get("is_active") == 1]
-    archived_shifts = [s for s in all_shifts if s.get("is_active") == 0]
-
-    # Actionable = alt med pending > 0
-    actionable = [s for s in (active_shifts + archived_shifts) if (s.get("pending") or 0) > 0]
+    actionable = [s for s in database.get_all_shifts_admin() if s["pending"] > 0]
 
     # Sortér: flest pending først, derefter dato/tid (fallback-safe)
     actionable.sort(
         key=lambda x: (
             x.get("pending", 0),
             x.get("date", ""),
-            x.get("start_time", ""),
+            x.get("time", ""),
         ),
         reverse=True
     )
@@ -921,6 +915,7 @@ def admin_shift_detail(shift_id):
         shift=shift,
         signups=signups,
         persons=persons,
+        past_event=shift["date"] < database.admin_action_date(),
     )
 
 
@@ -1171,13 +1166,13 @@ def admin_approve_signup(signup_id):
     if approved >= needed:
         # Vagt er allerede fuld – vi ændrer ingenting, giver bare besked
         flash("Vagten er allerede fyldt. Du kan ikke godkende flere på den.")
-        return redirect(url_for("admin_shift_detail", shift_id=signup["shift_id"]))
+        return redirect(url_for("admin_shift_detail", shift_id=signup["shift_id"], _anchor=f"signup-{signup_id}"))
 
     # Der er stadig plads – godkend tilmeldingen
     database.set_signup_status(signup_id, STATUS_APPROVED)
     flash("Tilmelding godkendt.")
 
-    return redirect(url_for("admin_shift_detail", shift_id=signup["shift_id"]))
+    return redirect(url_for("admin_shift_detail", shift_id=signup["shift_id"], _anchor=f"signup-{signup_id}"))
 
 @app.post("/admin/shift/<int:shift_id>/add-signup")
 @admin_required
@@ -1186,18 +1181,18 @@ def admin_add_signup(shift_id):
     person_id_raw = request.form.get("person_id", "").strip()
     if not person_id_raw:
         flash("Vælg en person for at tilføje til vagten.")
-        return redirect(url_for("admin_shift_detail", shift_id=shift_id))
+        return redirect(url_for("admin_shift_detail", shift_id=shift_id, _anchor="add-signup"))
 
     try:
         person_id = int(person_id_raw)
     except ValueError:
         flash("Ugyldigt valg af person.")
-        return redirect(url_for("admin_shift_detail", shift_id=shift_id))
+        return redirect(url_for("admin_shift_detail", shift_id=shift_id, _anchor="add-signup"))
 
     person = database.get_person(person_id)
     if not person:
         flash("Personen findes ikke længere.")
-        return redirect(url_for("admin_shift_detail", shift_id=shift_id))
+        return redirect(url_for("admin_shift_detail", shift_id=shift_id, _anchor="add-signup"))
 
     signup_id = database.create_signup(
         shift_id=shift_id,
@@ -1211,7 +1206,7 @@ def admin_add_signup(shift_id):
     else:
         flash(f"{person['name']} er nu tilmeldt vagten (afventer godkendelse).")
 
-    return redirect(url_for("admin_shift_detail", shift_id=shift_id))
+    return redirect(url_for("admin_shift_detail", shift_id=shift_id, _anchor="add-signup"))
 
 
 @app.post("/admin/shifts/new")
@@ -1276,7 +1271,7 @@ def admin_reject_signup(signup_id):
     # Slet tilmeldingen helt
     database.delete_signup(signup_id)
 
-    return redirect(url_for("admin_shift_detail", shift_id=signup["shift_id"]))
+    return redirect(url_for("admin_shift_detail", shift_id=signup["shift_id"], _anchor="signups"))
 
 
 @app.post("/admin/signups/<int:signup_id>/release-approve")
@@ -1293,7 +1288,7 @@ def admin_release_approve(signup_id):
     # Slet tilmeldingen helt
     database.delete_signup(signup_id)
 
-    return redirect(url_for("admin_shift_detail", shift_id=signup["shift_id"]))
+    return redirect(url_for("admin_shift_detail", shift_id=signup["shift_id"], _anchor="signups"))
 
 
 
@@ -1308,7 +1303,7 @@ def admin_release_deny(signup_id):
     signup = database.get_signup(signup_id)
     if not signup:
         abort(404)
-    return redirect(url_for("admin_shift_detail", shift_id=signup["shift_id"]))
+    return redirect(url_for("admin_shift_detail", shift_id=signup["shift_id"], _anchor=f"signup-{signup_id}"))
 
 @app.post("/admin/shifts/<int:shift_id>/set-active")
 @admin_required
@@ -1322,7 +1317,7 @@ def admin_set_shift_active(shift_id):
     state = int(state_raw)
     database.set_shift_state(shift_id, state)
 
-    return redirect(url_for("admin_dashboard"))
+    return redirect(url_for("admin_dashboard", _anchor="active-shifts" if state == 0 else "archived-shifts"))
 
 
 
@@ -1331,7 +1326,7 @@ def admin_set_shift_active(shift_id):
 def admin_sink_all_archived():
     database.sink_all_archived_shifts()
     flash("Alle arkiverede arrangementer er flyttet til historikken.")
-    return redirect(url_for("admin_dashboard"))
+    return redirect(url_for("admin_dashboard", _anchor="archived-shifts"))
 
 
 @app.post("/admin/extra/approve/<int:extra_id>")
@@ -1397,7 +1392,7 @@ def admin_set_meet_time(signup_id):
     signup = database.get_signup(signup_id)
     if not signup:
         abort(404)
-    return redirect(url_for("admin_shift_detail", shift_id=signup["shift_id"]))
+    return redirect(url_for("admin_shift_detail", shift_id=signup["shift_id"], _anchor=f"signup-{signup_id}"))
 
 
 if __name__ == "__main__":
