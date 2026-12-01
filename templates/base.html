@@ -716,21 +716,46 @@
             .table-cards .name-list li:first-child { border-top: none; }
             .table-cards .name-line { gap: 4px; }
         }
+        body.work-page::before, body.admin-area::before { opacity: .16; }
+        .freelancer-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+        .freelancer-nav .btn { min-height: 44px; }
+        .freelancer-nav .nav-current { color: var(--accent-strong); border-color: var(--accent-soft); }
+        .account-menu summary { cursor: pointer; min-height: 44px; padding: 12px 4px; }
+        .account-menu nav { display: flex; flex-wrap: wrap; gap: 6px; }
+        @media (max-width: 640px) {
+            .app-header.freelancer-header { flex-direction: column; align-items: flex-start; gap: 6px; }
+            .freelancer-header .brand-text-sub { display: none; }
+            .freelancer-header .btn { padding-inline: 10px; }
+        }
     </style>
 
     {% block extra_head %}{% endblock %}
 </head>
-<body class="{% block body_class %}{% endblock %}">
+<body class="{% if session.get('is_admin') %}admin-area {% endif %}{% block body_class %}{% endblock %}">
     <div class="page-shell">
         <div class="app-frame">
 
-            <header class="app-header">
+            {% set freelancer_only = session.get("freelancer_person_id") and not session.get("is_admin") %}
+            <header class="app-header{% if freelancer_only %} freelancer-header{% endif %}">
                 <div class="brand">
                     <div>
                         <div class="brand-text-main">Myggens vagter</div>
                         <div class="brand-text-sub">Selskaber, Grill, Events</div>
                     </div>
                 </div>
+                {% if freelancer_only %}
+                <nav class="freelancer-nav" aria-label="Freelancer">
+                    <a href="{{ url_for('vagtoversigt') }}" class="btn btn-secondary{% if request.endpoint == 'vagtoversigt' %} nav-current{% endif %}">Kalender</a>
+                    <a href="{{ url_for('mine_vagter') }}" class="btn btn-secondary{% if request.endpoint == 'mine_vagter' %} nav-current{% endif %}">Mine vagter</a>
+                    <details class="account-menu">
+                        <summary>Konto</summary>
+                        <nav aria-label="Konto">
+                            <a href="{{ url_for('freelancer_logout') }}" class="btn btn-ghost">Log ud</a>
+                            <a href="{{ url_for('admin_login') }}" class="btn btn-ghost">Admin login</a>
+                        </nav>
+                    </details>
+                </nav>
+                {% else %}
                 <div class="header-right">
                     {% if session.get("freelancer_person_id") %}
                         <a href="{{ url_for('vagtoversigt') }}" class="btn btn-secondary">Arrangementoversigt</a>
@@ -755,6 +780,7 @@
                         <a href="{{ url_for('admin_logout') }}" class="btn btn-ghost">Log ud</a>
                     {% endif %}
                 </div>
+                {% endif %}
             </header>
 
             <div class="flash-container">

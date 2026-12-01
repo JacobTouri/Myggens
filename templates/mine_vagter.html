@@ -2,312 +2,165 @@
 
 {% block title %}Mine vagter – Myggen's{% endblock %}
 
+{% block body_class %}work-page{% endblock %}
+
+{% block extra_head %}
+<style>
+    .my-shifts { max-width: 760px; margin-inline: auto; }
+    .my-shifts h1, .my-shifts h2 { margin: 0; }
+    .my-shifts h2 { font-size: 1.15rem; }
+    .my-shifts section { margin-top: 24px; }
+    .shift-tools, .shift-heading, .hours-form {
+        display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center;
+    }
+    .shift-tools { margin-top: 14px; }
+    .shift-heading { justify-content: space-between; align-items: baseline; }
+    .shift-heading h3 { margin: 0; font-size: 1rem; overflow-wrap: anywhere; }
+    .shift-entry { padding: 14px 0; border-bottom: 1px solid var(--border-subtle); }
+    .shift-entry:last-child { border-bottom: 0; }
+    .shift-entry p, .my-shifts header p { margin: 5px 0 0; }
+    .shift-details { margin-top: 8px; }
+    .shift-details summary, .extra-shifts summary {
+        cursor: pointer; width: fit-content; padding: 8px 0;
+    }
+    .shift-details form { margin-top: 8px; }
+    .extra-shifts { margin-top: 18px; border-top: 1px solid var(--border-subtle); padding-top: 6px; }
+    .extra-shifts summary { font-weight: 600; }
+    .shift-status { font-size: .85rem; color: var(--text-muted); }
+    .shift-status.approved { color: #a4e7b5; }
+    .shift-status.warning { color: #ffe0a0; }
+    .shift-status.rejected { color: #ffaaaa; }
+    .hours-form { align-items: end; }
+    .hours-form > div { flex: 1 1 110px; min-width: 0; }
+    .hours-form input { width: 100%; }
+    @media (max-width: 640px) {
+        .my-shifts .btn { min-height: 44px; }
+        .my-shifts .helper-text { font-size: .875rem; }
+    }
+</style>
+{% endblock %}
+
+{% macro hours_form(signup_id, prefix) %}
+    <form method="post" class="hours-form" action="{{ url_for('freelancer_log_hours', signup_id=signup_id) }}">
+        <div>
+            <label for="{{ prefix }}-start-{{ signup_id }}">Starttid</label>
+            <input type="time" id="{{ prefix }}-start-{{ signup_id }}" name="work_start" required>
+        </div>
+        <div>
+            <label for="{{ prefix }}-end-{{ signup_id }}">Sluttid</label>
+            <input type="time" id="{{ prefix }}-end-{{ signup_id }}" name="work_end" required>
+        </div>
+        <button type="submit" class="btn btn-primary">Gem timer</button>
+    </form>
+{% endmacro %}
+
 {% block content %}
-
-<div class="layout-two-column">
-    <!-- Venstre kolonne: indhold -->
-    <section class="card card-soft">
-        <div class="card-header">
-            <h1 style="margin:0;">Mine vagter</h1>
-            <div class="card-subtitle"></div>
-        </div>
-
+<div class="card my-shifts">
+    <header>
+        <h1>Mine vagter</h1>
         <p class="helper-text">{{ g.freelancer.name }} · {{ g.freelancer.phone }}</p>
-
-        <!-- Påmindelse -->
-        {% if unlogged_signups %}
-            <div class="card" style="margin-top: 12px; border-color: rgba(255, 122, 26, 0.45); background: rgba(255, 122, 26, 0.10);">
-                <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
-                    <div>
-                        <strong>Husk at registrere dine timer ⏰</strong><br>
-                        <span class="helper-text" style="color: rgba(255,255,255,0.85);">
-                            Du har {{ unlogged_signups|length }} vagt(er), hvor der mangler arbejdstid.
-                        </span>
-                    </div>
-                    <span class="tag-pill">{{ unlogged_signups|length }} mangler</span>
-                </div>
-            </div>
-        {% endif %}
-
-        <!-- Kommende vagter -->
-        <div style="margin-top: 14px;">
-            <h2 style="margin-bottom: 8px;">Kommende vagter</h2>
-
-            {% if upcoming_signups %}
-                {% for item in upcoming_signups %}
-                    {% set shift = item.shift %}
-
-                    <div class="card" style="margin-top: 10px;">
-                        <!-- Header row -->
-                        <div style="display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap;">
-                            <div>
-                                <div style="font-weight:600; font-size:16px;">
-                                    {{ shift.date|dkdate }}
-                                </div>
-                                <div class="helper-text">
-                                    Kl. {{ shift.time }} – {{ shift.location }}
-                                </div>
-                                {% if shift.description %}
-                                    <div style="margin-top:6px; color: var(--text-main);">
-                                        {{ shift.description }}
-                                    </div>
-                                {% endif %}
-                            </div>
-
-                            <div style="display:flex; gap:6px; align-items:flex-start; flex-wrap:wrap; justify-content:flex-end;">
-                                {% if item.status == "REQUESTED" %}
-                                    <span class="tag-pill">Afventer 🕒</span>
-                                {% elif item.status == "APPROVED" %}
-                                    <span class="tag-pill" style="border-color: rgba(58,203,106,0.6); background: rgba(58,203,106,0.12); color: #9ff2b7;">
-                                        Godkendt ✅
-                                    </span>
-                                {% elif item.status == "RELEASE_REQUESTED" %}
-                                    <span class="tag-pill" style="border-color: rgba(255,213,105,0.7); background: rgba(255,213,105,0.12); color: #ffe6a6;">
-                                        Fri ønsket 🙏
-                                    </span>
-                                {% else %}
-                                    <span class="tag-pill">{{ item.status }}</span>
-                                {% endif %}
-
-                                {% if item.meet_time %}
-                                    <span class="tag-pill">Møde {{ item.meet_time }}</span>
-                                {% endif %}
-                            </div>
-                        </div>
-
-                        <!-- Availability -->
-                        <div style="margin-top: 10px;">
-                            {% if item.available_from %}
-                                <div class="helper-text">Angivet: kan først fra kl. <strong style="color: var(--text-main);">{{ item.available_from }}</strong></div>
-                            {% else %}
-                                <div class="helper-text">Angivet: <strong style="color: var(--text-main);">kan hele dagen</strong></div>
-                            {% endif %}
-                        </div>
-
-                        <!-- REQUESTED: allow cancel -->
-                        {% if item.status == "REQUESTED" %}
-                            <div style="margin-top: 10px;">
-                                <div class="helper-text">
-                                    Kan ikke alligvel? Eller ønsker du at annullere din tilmelding? Så tryk her
-                                </div>
-
-                                <div style="margin-top: 10px; display:flex; gap:8px; flex-wrap:wrap;">
-                                    <form method="post"
-                                          action="{{ url_for('freelancer_frameld', signup_id=item.signup_id) }}"
-                                          onsubmit="return confirm('Er du sikker på at du vil fremelde dig denne vagt?');"
-                                          style="margin:0;">
-                                        <button type="submit" class="btn btn-danger">Fremeld</button>
-                                    </form>
-                                </div>
-                            </div>
-                        {% endif %}
-
-                        <!-- Meet time info (approved) -->
-                        {% if item.status == "APPROVED" %}
-                            <div style="margin-top: 10px;">
-                                {% if item.meet_time %}
-                                    <div class="card" style="padding: 10px 12px; background: rgba(58,203,106,0.08); border-color: rgba(58,203,106,0.35);">
-                                        <strong>Du skal møde kl. {{ item.meet_time }}.</strong>
-                                    </div>
-                                {% else %}
-                                    <div class="card" style="padding: 10px 12px; background: rgba(255,213,105,0.08); border-color: rgba(255,213,105,0.35);">
-                                        <strong>Mødetidspunkt er ikke sat endnu.</strong>
-                                        <div class="helper-text">Hold øje her – eller kontakt Martin.</div>
-                                    </div>
-                                {% endif %}
-                            </div>
-
-                            <!-- Actions row -->
-                            <div style="margin-top: 10px; display:flex; gap:8px; flex-wrap:wrap;">
-                                <form method="post" action="/anmod-fri/{{ item.signup_id }}" style="margin:0;">
-                                    <button type="submit" class="btn btn-danger">Anmod om fri</button>
-                                </form>
-                            </div>
-
-                            <!-- Log hours (kun hvis i dag og ingen timer endnu) -->
-                            {% set today = now().strftime("%Y-%m-%d") %}
-                            {% if shift.date == today and not item.work_hours %}
-                                <details style="margin-top: 12px;">
-                                    <summary style="cursor:pointer; font-weight:600;">
-                                        Registrer arbejdstid
-                                        <span class="helper-text" style="display:inline; margin-left:6px;">
-                                            (kun synlig på dagen)
-                                        </span>
-                                    </summary>
-
-                                    <div class="card" style="margin-top:10px; background: rgba(255,255,255,0.02);">
-                                        <form method="post"
-                                              action="{{ url_for('freelancer_log_hours', signup_id=item.signup_id) }}"
-                                              style="display:flex; gap:10px; flex-wrap:wrap; align-items:flex-end;">
-
-                                            <div style="min-width: 160px; flex: 1;">
-                                                <label for="work_start_live_{{ item.signup_id }}">Starttid</label>
-                                                <input type="time" id="work_start_live_{{ item.signup_id }}"
-                                                       name="work_start" required>
-                                            </div>
-
-                                            <div style="min-width: 160px; flex: 1;">
-                                                <label for="work_end_live_{{ item.signup_id }}">Sluttid</label>
-                                                <input type="time" id="work_end_live_{{ item.signup_id }}"
-                                                       name="work_end" required>
-                                            </div>
-
-                                            <button type="submit" class="btn btn-primary">Gem timer</button>
-                                        </form>
-                                    </div>
-                                </details>
-                            {% endif %}
-
-                        {% elif item.status == "RELEASE_REQUESTED" %}
-                            <div style="margin-top: 10px;" class="helper-text">
-                                Du er stadig på vagten, indtil Martin godkender afbuddet.
-                            </div>
-                        {% endif %}
-
-                        <!-- Coworkers -->
-                        <div style="margin-top: 12px; padding-top: 10px; border-top: 1px dashed rgba(255,255,255,0.15);">
-                            <strong>Andre på denne vagt</strong>
-                            <div class="helper-text" style="margin-top: 6px;">
-                                {% if item.coworkers %}
-                                    <ul style="margin: 6px 0 0 18px; padding: 0;">
-                                        {% for c in item.coworkers %}
-                                            <li style="margin-bottom: 4px;">
-                                                {{ c.name }}
-                                                {% if c.phone %} – {{ c.phone }}{% endif %}
-                                                {% if c.meet_time %}
-                                                    <span class="helper-text" style="margin-left:6px;">(møder kl. {{ c.meet_time }})</span>
-                                                {% endif %}
-                                            </li>
-                                        {% endfor %}
-                                    </ul>
-                                {% else %}
-                                    Ingen andre er godkendt på denne vagt endnu.
-                                {% endif %}
-                            </div>
-                        </div>
-                    </div>
-
-                {% endfor %}
-            {% else %}
-                <div class="card" style="margin-top:10px;">
-                    <div class="helper-text">Ingen kommende vagter fundet.</div>
-                </div>
-            {% endif %}
+        <div class="shift-tools">
+            <a href="{{ url_for('freelancer_extra_shift') }}" class="btn btn-primary">Tilføj ekstravagt</a>
+            <a href="{{ url_for('mine_vagter_historik') }}" class="btn btn-secondary">Timeoverblik</a>
         </div>
-
-        <!-- Mangler timer (tidligere) -->
         {% if unlogged_signups %}
-            <div style="margin-top: 18px;">
-                <h2 style="margin-bottom: 6px;">Vagter der mangler timer</h2>
-                <p style="margin-top:0;">Skriv arbejdstid for at færdiggøre dem.</p>
+            <p><a href="#mangler-timer">Registrer manglende timer ({{ unlogged_signups|length }})</a></p>
+        {% endif %}
+    </header>
 
-                {% for item in unlogged_signups %}
-                    {% set shift = item.shift %}
-
-                    <div class="card" style="margin-top: 10px; border-color: rgba(255, 213, 105, 0.35); background: rgba(255, 213, 105, 0.08);">
-                        <div style="display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap;">
-                            <div>
-                                <div style="font-weight:600;">
-                                    {{ shift.date|dkdate }}
-                                </div>
-                                <div class="helper-text">
-                                    Kl. {{ shift.time }} – {{ shift.location }}
-                                </div>
-                                {% if shift.description %}
-                                    <div style="margin-top:6px; color: var(--text-main);">
-                                        {{ shift.description }}
-                                    </div>
-                                {% endif %}
-                            </div>
-                            <span class="tag-pill" style="border-color: rgba(255,213,105,0.7); background: rgba(255,213,105,0.12); color:#ffe6a6;">
-                                Timer mangler
-                            </span>
-                        </div>
-
-                        <form method="post"
-                              action="{{ url_for('freelancer_log_hours', signup_id=item.signup_id) }}"
-                              style="margin-top: 10px; display:flex; gap:10px; flex-wrap:wrap; align-items:flex-end;">
-
-                            <div style="min-width: 160px; flex: 1;">
-                                <label for="work_start_{{ item.signup_id }}">Starttid</label>
-                                <input type="time" id="work_start_{{ item.signup_id }}" name="work_start" required>
-                            </div>
-
-                            <div style="min-width: 160px; flex: 1;">
-                                <label for="work_end_{{ item.signup_id }}">Sluttid</label>
-                                <input type="time" id="work_end_{{ item.signup_id }}" name="work_end" required>
-                            </div>
-
-                            <button type="submit" class="btn btn-primary">Gem timer</button>
+    <section>
+        <h2>Kommende vagter</h2>
+        {% for item in upcoming_signups %}
+            {% set shift = item.shift %}
+            <article class="shift-entry">
+                <div class="shift-heading">
+                    <h3>{{ shift.date|dkdate }} · {{ shift.location }}</h3>
+                    {% if item.status == "APPROVED" %}
+                        <span class="shift-status approved">Godkendt</span>
+                    {% elif item.status == "REQUESTED" %}
+                        <span class="shift-status">Afventer</span>
+                    {% elif item.status == "RELEASE_REQUESTED" %}
+                        <span class="shift-status warning">Fri ønsket</span>
+                    {% else %}
+                        <span class="shift-status">{{ item.status }}</span>
+                    {% endif %}
+                </div>
+                <p class="helper-text">
+                    Kl. {{ shift.time }}
+                    {% if item.meet_time %} · <strong>Mød kl. {{ item.meet_time }}</strong>
+                    {% elif item.status == "APPROVED" %} · Mødetid afventer
+                    {% endif %}
+                </p>
+                {% if item.status == "APPROVED" and shift.date == now().strftime("%Y-%m-%d") and not item.work_hours %}
+                    <details class="shift-details">
+                        <summary>Registrer arbejdstid</summary>
+                        {{ hours_form(item.signup_id, "today") }}
+                    </details>
+                {% endif %}
+                <details class="shift-details">
+                    <summary>Vagtdetaljer{% if item.coworkers %} · {{ item.coworkers|length }} kolleger{% endif %}</summary>
+                    {% if shift.description %}<p>{{ shift.description }}</p>{% endif %}
+                    <p class="helper-text">Din tilgængelighed{% if item.available_from %} fra kl. {{ item.available_from }}{% else %} hele dagen{% endif %}</p>
+                    {% if item.coworkers %}
+                        <ul>
+                            {% for c in item.coworkers %}
+                                <li>{{ c.name }}{% if c.phone %} · {{ c.phone }}{% endif %}{% if c.meet_time %} · møder kl. {{ c.meet_time }}{% endif %}</li>
+                            {% endfor %}
+                        </ul>
+                    {% endif %}
+                    {% if item.status == "REQUESTED" %}
+                        <form method="post" action="{{ url_for('freelancer_frameld', signup_id=item.signup_id) }}"
+                              onsubmit="return confirm('Er du sikker på at du vil fremelde dig denne vagt?');">
+                            <button type="submit" class="btn btn-danger">Fremeld</button>
                         </form>
-                    </div>
-                {% endfor %}
-            </div>
-        {% endif %}
-
-        {% if extra_shifts %}
-        <details class="card" style="margin-top: 18px;">
-            <summary style="cursor:pointer; font-weight:600;">
-                Ekstravagter ({{ extra_shifts|length }})
-            </summary>
-            {% for es in extra_shifts %}
-                <div class="card" style="margin-top: 10px;
-                    {% if es.status == 'APPROVED' %}border-color: rgba(58,203,106,0.35); background: rgba(58,203,106,0.06);
-                    {% elif es.status == 'REJECTED' %}border-color: rgba(255,75,75,0.35); background: rgba(255,75,75,0.06);
-                    {% else %}border-color: rgba(255,213,105,0.35); background: rgba(255,213,105,0.06);{% endif %}">
-                    <div style="display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap;">
-                        <div>
-                            <div style="font-weight:600; font-size:16px;">{{ es.date|dkdate }}</div>
-                            <div class="helper-text">Kl. {{ es.work_start }}–{{ es.work_end }} ({{ es.work_hours }} timer)</div>
-                            {% if es.note %}
-                                <div style="margin-top:6px;">{{ es.note }}</div>
-                            {% endif %}
-                        </div>
-                        <div>
-                            {% if es.status == 'APPROVED' %}
-                                <span class="tag-pill" style="border-color:rgba(58,203,106,0.6);background:rgba(58,203,106,0.12);color:#9ff2b7;">Godkendt ✅</span>
-                            {% elif es.status == 'REJECTED' %}
-                                <span class="tag-pill" style="border-color:rgba(255,75,75,0.5);background:rgba(255,75,75,0.10);color:#ffaaaa;">Afvist ❌</span>
-                            {% else %}
-                                <span class="tag-pill">Afventer 🕒</span>
-                            {% endif %}
-                        </div>
-                    </div>
-                </div>
-            {% endfor %}
-        </details>
-        {% endif %}
-
-        <hr style="margin: 20px 0; border-color: rgba(255,255,255,0.08);">
-
-        <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
-            <a href="{{ url_for('mine_vagter_historik') }}" class="btn btn-secondary">
-                Se tidligere vagter og månedligt timeoverblik
-            </a>
-
-            <a href="{{ url_for('freelancer_extra_shift') }}" class="btn btn-primary">
-                Tilføj ekstravagt
-            </a>
-        </div>
+                    {% elif item.status == "APPROVED" %}
+                        <form method="post" action="{{ url_for('anmod_fri', signup_id=item.signup_id) }}">
+                            <button type="submit" class="btn btn-danger">Anmod om fri</button>
+                        </form>
+                    {% elif item.status == "RELEASE_REQUESTED" %}
+                        <p class="helper-text">Du er stadig på vagten, indtil Martin godkender afbuddet.</p>
+                    {% endif %}
+                </details>
+            </article>
+        {% else %}
+            <p class="helper-text">Ingen kommende vagter.</p>
+        {% endfor %}
     </section>
 
-    <!-- Højre kolonne: hjælpekort -->
-    <aside class="hero-panel">
-        <div class="hero-bg-rotator"></div>
-        <div class="hero-panel-inner">
-            <div>
-                <div class="hero-heading">Sådan bruger du Mine vagter</div>
-                <p class="hero-text">
-                    Hold overblik over kommende vagter, mødetid og status.<br>
-                    På dagen kan arbejdstid registreres direkte her.<br>
-                    Mangler timer fra tidligere vagter? Udfyld dem nederst.
-                </p>
-            </div>
+    {% if unlogged_signups %}
+        <section id="mangler-timer">
+            <h2>Vagter der mangler timer</h2>
+            {% for item in unlogged_signups %}
+                {% set shift = item.shift %}
+                <article class="shift-entry">
+                    <div class="shift-heading"><h3>{{ shift.date|dkdate }} · {{ shift.location }}</h3></div>
+                    <p class="helper-text">Kl. {{ shift.time }}{% if shift.description %} · {{ shift.description }}{% endif %}</p>
+                    {{ hours_form(item.signup_id, "past") }}
+                </article>
+            {% endfor %}
+        </section>
+    {% endif %}
 
-            <div class="hero-badge-row">
-            </div>
-        </div>
-    </aside>
+    {% if extra_shifts %}
+        <details class="extra-shifts">
+            <summary>Ekstravagter ({{ extra_shifts|length }})</summary>
+            {% for es in extra_shifts %}
+                <article class="shift-entry">
+                    <div class="shift-heading">
+                        <h3>{{ es.date|dkdate }}</h3>
+                        {% if es.status == "APPROVED" %}
+                            <span class="shift-status approved">Godkendt</span>
+                        {% elif es.status == "REJECTED" %}
+                            <span class="shift-status rejected">Afvist</span>
+                        {% else %}
+                            <span class="shift-status">Afventer</span>
+                        {% endif %}
+                    </div>
+                    <p class="helper-text">Kl. {{ es.work_start }}–{{ es.work_end }} · {{ es.work_hours }} timer</p>
+                    {% if es.note %}<p>{{ es.note }}</p>{% endif %}
+                </article>
+            {% endfor %}
+        </details>
+    {% endif %}
 </div>
-
 {% endblock %}

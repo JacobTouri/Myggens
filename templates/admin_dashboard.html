@@ -12,11 +12,12 @@
     .shift-warning-7 { background-color: rgba(255,122,26,0.14); }
     .shift-warning-3 { background-color: rgba(255,75,75,0.14); }
 
-    .kpi-number { font-size: 28px; font-weight: 700; letter-spacing: -0.02em; }
-    .kpi-row { display:flex; align-items:center; justify-content:space-between; gap:10px; padding: 10px 0; }
-    .kpi-row + .kpi-row { border-top: 1px solid rgba(255,255,255,0.06); }
-    .kpi-sub { font-size: 13px; color: var(--text-muted); margin-top: 4px; }
-    .kpi-actions { display:flex; gap:8px; flex-wrap:wrap; margin-top: 12px; }
+    .dashboard-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px; }
+    .dashboard-heading h1 { margin: 0; }
+    .dashboard-inbox { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; }
+    .dashboard-create { margin-top: 12px; }
+    .dashboard-create summary { cursor: pointer; color: var(--accent-strong); font-weight: 600; width: fit-content; padding: 10px 0; }
+    .dashboard-create form { max-width: 720px; margin-top: 12px; }
 
     /* =========================
        VIGTIGT: iOS scroll-lock fix
@@ -96,171 +97,80 @@
 
 {% block content %}
 
-{% set pending_total_safe = pending_total|default(0) %}
-{% set pending_signups_safe = pending_signups|default(0) %}
-{% set pending_releases_safe = pending_releases|default(0) %}
-
-{# Saml alle shifts vi har på dashboardet #}
-{% set all_dash_shifts = (active_shifts|list) + (archived_shifts|list) %}
-{% set action_shifts = [] %}
-{% for s in all_dash_shifts %}
-  {% if s.pending and s.pending > 0 %}
-    {% set _ = action_shifts.append(s) %}
-  {% endif %}
-{% endfor %}
-
 <div class="card">
-    <div class="card-header">
-        <div>
-            <h1 style="margin:0;">Admin – vagtoversigt</h1>
-            <div class="card-subtitle">Overblik, handlinger og kommende vagter</div>
-        </div>
-
-        <div style="display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end;">
-            <a href="{{ url_for('admin_overview') }}" class="btn btn-secondary">Bemanding</a>
-            <a href="{{ url_for('admin_person_list') }}" class="btn btn-secondary">Personale</a>
-            <a href="{{ url_for('admin_timer') }}" class="btn btn-secondary">Timer / løn</a>
-        </div>
+    <div class="dashboard-heading">
+        <h1>Vagtoversigt</h1>
+        <span class="helper-text">{{ active_shifts|length }} aktive · {{ archived_shifts|length }} arkiverede</span>
     </div>
 
-    {% if pending_total_safe > 0 %}
-        <div class="flash flash-info" style="margin: 0;">
-            <strong>Der er åbne handlinger:</strong>
-            {{ pending_signups_safe }} nye tilmeldinger · {{ pending_releases_safe }} ønskede fridage
-            <span style="margin-left:10px;">
-              <a href="{{ url_for('admin_actions') }}" class="btn btn-primary btn-small" style="margin-left:6px;">Gennemgå nu</a>
-            </span>
+    {% if pending_total > 0 %}
+        <div class="dashboard-inbox">
+            <div>
+                <strong>{{ pending_total }} åbne handlinger</strong>
+                <div class="helper-text">{{ pending_signups }} nye tilmeldinger · {{ pending_releases }} friønsker</div>
+            </div>
+            <a href="{{ url_for('admin_actions') }}" class="btn btn-primary">Åbn indbakke</a>
         </div>
     {% else %}
-        <div class="flash flash-success" style="margin: 0;">
-            <strong>Ingen åbne handlinger lige nu.</strong>
-        </div>
+        <p class="helper-text">Ingen åbne handlinger.</p>
     {% endif %}
-</div>
 
-<div class="layout-two-column">
-
-    <!-- Status -->
-    <div class="card">
-        <div class="card-header">
-            <div>
-                <h2 style="margin:0;">Status</h2>
-                <div class="card-subtitle">Hurtigt overblik over “hvad brænder?”</div>
-            </div>
-        </div>
-
-        <div class="kpi-row">
-            <div>
-                <div class="kpi-number">{{ pending_total_safe }}</div>
-                <div class="kpi-sub">Åbne handlinger</div>
-            </div>
-            <div>
-                {% if pending_total_safe > 0 %}
-                    <span class="pill warn">Kræver aktion</span>
-                {% else %}
-                    <span class="pill ok">Ajour</span>
-                {% endif %}
-            </div>
-        </div>
-
-        <div class="kpi-actions">
-            {% if pending_total_safe > 0 %}
-              <a class="btn btn-primary btn-small" href="{{ url_for('admin_actions') }}">Åbn indbakke</a>
-            {% endif %}
-            <a class="btn btn-secondary btn-small" href="{{ url_for('admin_overview') }}">Se bemanding</a>
-            <a class="btn btn-secondary btn-small" href="{{ url_for('admin_history') }}">Historik</a>
-        </div>
-
-        <div class="kpi-row">
-            <div>
-                <div class="kpi-number">{{ active_shifts|length }}</div>
-                <div class="kpi-sub">Aktive vagter</div>
-            </div>
-            <div>
-                <span class="pill">{{ active_shifts|length }} i gang</span>
-            </div>
-        </div>
-
-        <div class="kpi-row">
-            <div>
-                <div class="kpi-number">{{ archived_shifts|length }}</div>
-                <div class="kpi-sub">Arkiverede vagter</div>
-            </div>
-            <div>
-                {% if archived_shifts|length > 0 %}
-                    <span class="pill warn">Klar til historik</span>
-                {% else %}
-                    <span class="pill ok">Ingen i kø</span>
-                {% endif %}
-            </div>
-        </div>
-    </div>
-
-    <!-- Opret ny vagt -->
-    <div class="card">
-        <div class="card-header">
-            <div>
-                <h2 style="margin:0;">Opret ny vagt</h2>
-                <div class="card-subtitle"></div>
-            </div>
-        </div>
-
+    <details class="dashboard-create">
+        <summary>Opret ny vagt</summary>
         <form method="post" action="{{ url_for('admin_create_shift') }}">
             <div class="form-grid">
                 <div class="form-group">
-                    <label>Dato (DD-MM-YYYY)</label>
-                    <input type="text" name="date" placeholder="21-11-2025" required>
+                    <label for="create-date">Dato (DD-MM-YYYY)</label>
+                    <input id="create-date" type="text" name="date" placeholder="21-11-2025" required>
                 </div>
                 <div class="form-group">
-                    <label>Starttid (HH:MM)</label>
-                    <input type="text" name="start_time" placeholder="17:00" required>
+                    <label for="create-start_time">Starttid (HH:MM)</label>
+                    <input id="create-start_time" type="text" name="start_time" placeholder="17:00" required>
                 </div>
             </div>
 
             <div class="form-group">
-                <label>Sted</label>
-                <input type="text" name="location" placeholder="Munken" required>
+                <label for="create-location">Sted</label>
+                <input id="create-location" type="text" name="location" placeholder="Munken" required>
             </div>
 
             <div class="form-group">
-                <label>Beskrivelse</label>
-                <input type="text" name="description" placeholder="Teambuilding – 50 pers.">
+                <label for="create-description">Beskrivelse</label>
+                <input id="create-description" type="text" name="description" placeholder="Teambuilding – 50 pers.">
             </div>
 
             <div class="form-group">
-                <label>Admin-note (vises til freelancere)</label>
-                <textarea name="admin_note" rows="3" placeholder="Fx: Sorte bukser + pæne sko. Hent fustage på vej. Pizza-erfaring nødvendigt."></textarea>
+                <label for="create-admin_note">Admin-note (vises til freelancere)</label>
+                <textarea id="create-admin_note" name="admin_note" rows="3" placeholder="Fx: Sorte bukser + pæne sko. Hent fustage på vej. Pizza-erfaring nødvendigt."></textarea>
             </div>
 
             <div class="form-grid">
                 <div class="form-group">
-                    <label>Hvem (kunde)</label>
-                    <input type="text" name="customer" placeholder="Firma / navn">
+                    <label for="create-customer">Hvem (kunde)</label>
+                    <input id="create-customer" type="text" name="customer" placeholder="Firma / navn">
                 </div>
                 <div class="form-group">
-                    <label>Hvad (type)</label>
-                    <input type="text" name="event_type" placeholder="Julefrokost / pizza / …">
+                    <label for="create-event_type">Hvad (type)</label>
+                    <input id="create-event_type" type="text" name="event_type" placeholder="Julefrokost / pizza / …">
                 </div>
             </div>
 
             <div class="form-grid">
                 <div class="form-group">
-                    <label>Antal gæster</label>
-                    <input type="number" name="guest_count" min="0" placeholder="80">
+                    <label for="create-guest_count">Antal gæster</label>
+                    <input id="create-guest_count" type="number" name="guest_count" min="0" placeholder="80">
                 </div>
                 <div class="form-group">
-                    <label>Antal medarbejdere</label>
-                    <input type="number" name="required_staff" min="1" value="3" required>
+                    <label for="create-required_staff">Antal medarbejdere</label>
+                    <input id="create-required_staff" type="number" name="required_staff" min="1" value="3" required>
                 </div>
             </div>
 
             <div class="form-actions">
                 <button class="btn btn-primary" type="submit">Opret vagt</button>
-                <a class="btn btn-ghost" href="{{ url_for('admin_overview') }}">Se bemanding</a>
             </div>
         </form>
-    </div>
-
+    </details>
 </div>
 
 <!-- Aktive vagter -->
@@ -268,7 +178,6 @@
     <div class="card-header">
         <div>
             <h2 style="margin:0;">Aktive vagter</h2>
-            <div class="card-subtitle"></div>
         </div>
 
         <div class="dashboard-search">
