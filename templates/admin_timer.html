@@ -187,7 +187,7 @@
 
               {% elif not approved %}
                 <form method="post"
-                      action="{{ url_for('admin_timer_approve', signup_id=r.signup_id) }}"
+                      action="{{ url_for('admin_extra_approve', extra_id=r.signup_id) if r.is_extra else url_for('admin_timer_approve', signup_id=r.signup_id) }}"
                       class="btn-row"
                       style="margin:0;">
                   <input type="number"
@@ -195,7 +195,7 @@
                          value="{{ "%.2f"|format(r.work_hours) }}"
                          min="0"
                          max="24"
-                         step="0.25"
+                         step="{{ '0.01' if r.is_extra else '0.25' }}"
                          style="width:90px;">
                   <button class="btn btn-primary btn-small">
                     Godkend
@@ -205,7 +205,7 @@
               {% else %}
                 {% if not r.payroll_paid %}
                   <form method="post"
-                        action="{{ url_for('admin_timer_mark_paid', signup_id=r.signup_id) }}"
+                        action="{{ url_for('admin_extra_mark_paid', extra_id=r.signup_id) if r.is_extra else url_for('admin_timer_mark_paid', signup_id=r.signup_id) }}"
                         class="btn-row"
                         style="margin:0;">
                     <input type="hidden" name="paid" value="1">

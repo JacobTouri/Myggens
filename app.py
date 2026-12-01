@@ -515,6 +515,16 @@ def mine_vagter_historik():
         return redirect(url_for("freelancer_login"))
 
     all_signups = database.get_signups_by_phone(phone)
+    for extra in database.get_extra_shifts_by_phone(phone):
+        all_signups.append({
+            **extra,
+            "is_extra": True,
+            "shift": {
+                "date": extra["date"],
+                "location": "Ekstravagt",
+                "description": extra["note"],
+            },
+        })
 
     # År dropdown: kun år der findes i data (fallback: i år)
     years = sorted({int(item["shift"]["date"][:4]) for item in all_signups if item.get("shift") and item["shift"].get("date")}) or [date.today().year]
@@ -580,7 +590,9 @@ def mine_vagter_historik():
     for item in all_signups:
         if item["status"] == STATUS_CANCELLED_BY_ADMIN:
             continue
-        if item["status"] != STATUS_APPROVED:
+        if item["status"] != STATUS_APPROVED and not (
+            item.get("is_extra") and item["status"] == STATUS_REQUESTED
+        ):
             continue
 
         try:

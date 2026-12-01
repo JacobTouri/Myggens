@@ -788,6 +788,7 @@ def get_hours_for_period(date_from: str, date_to: str, include_paid: bool = Fals
     normal_query = """
         SELECT
             sg.id AS signup_id,
+            0 AS is_extra,
             sg.work_start,
             sg.work_end,
             sg.work_hours,
@@ -822,6 +823,7 @@ def get_hours_for_period(date_from: str, date_to: str, include_paid: bool = Fals
     extra_query = """
         SELECT
             es.id AS signup_id,
+            1 AS is_extra,
             es.work_start,
             es.work_end,
             es.work_hours,
@@ -831,7 +833,7 @@ def get_hours_for_period(date_from: str, date_to: str, include_paid: bool = Fals
             es.payroll_paid_at,
 
             es.date AS shift_date,
-            '' AS location,
+            'Ekstravagt' AS location,
             es.note AS description,
 
             p.name AS person_name,
@@ -841,6 +843,7 @@ def get_hours_for_period(date_from: str, date_to: str, include_paid: bool = Fals
         WHERE
             es.date >= ?
             AND es.date <= ?
+            AND es.status <> 'REJECTED'
     """
 
     extra_params = [date_from, effective_to]
@@ -866,6 +869,7 @@ def get_hours_for_period(date_from: str, date_to: str, include_paid: bool = Fals
     for row in rows:
         result.append({
             "signup_id": row["signup_id"],
+            "is_extra": bool(row["is_extra"]),
             "work_start": row["work_start"],
             "work_end": row["work_end"],
             "work_hours": row["work_hours"],
@@ -1308,6 +1312,8 @@ def get_extra_shifts_by_phone(phone: str) -> list:
             es.note,
             es.status,
             es.approved_work_hours,
+            es.hours_approved_by_admin,
+            es.payroll_paid,
             es.created_at
         FROM extra_shifts es
         JOIN persons p ON p.id = es.person_id

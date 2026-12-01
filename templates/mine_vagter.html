@@ -260,8 +260,10 @@
         {% endif %}
 
         {% if extra_shifts %}
-        <div style="margin-top: 18px;">
-            <h2 style="margin-bottom: 8px;">Ekstravagter</h2>
+        <details class="card" style="margin-top: 18px;">
+            <summary style="cursor:pointer; font-weight:600;">
+                Ekstravagter ({{ extra_shifts|length }})
+            </summary>
             {% for es in extra_shifts %}
                 <div class="card" style="margin-top: 10px;
                     {% if es.status == 'APPROVED' %}border-color: rgba(58,203,106,0.35); background: rgba(58,203,106,0.06);
@@ -287,7 +289,7 @@
                     </div>
                 </div>
             {% endfor %}
-        </div>
+        </details>
         {% endif %}
 
         <hr style="margin: 20px 0; border-color: rgba(255,255,255,0.08);">
